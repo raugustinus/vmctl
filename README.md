@@ -426,9 +426,9 @@ an incomplete installation, so `stopped` does not imply it is bootable.
 
 ## Open a local console and enable Screen Sharing
 
-After upgrading, stop the active VM and quit the old daemon (`vmd`, or `vmctld` in older builds) in Activity
+After upgrading, stop every running VM and quit the old daemon (`vmd`, or `vmctld` in older builds) in Activity
 Monitor. Run the updated binaries from Terminal in your logged-in desktop session.
-Restarting the VM supplies the new virtual keyboard and mouse devices. Do not
+Restarting a VM supplies the new virtual keyboard and mouse devices. Do not
 repeat `--user` for an already-booted VM.
 
 ```sh

@@ -94,10 +94,10 @@ directory aside **after the daemon is stopped**. Installation is not resumable.
 point as undefined behavior. TERM/INT/HUP during installation or startup are
 ignored and logged; send again after that operation finishes.
 
-A daemon crash destroys its ownership of the VM. Another process cannot adopt a
+A daemon crash destroys its ownership of every running VM. Another process cannot adopt a
 live `VZVirtualMachine`. On restart no VM is considered running; a later `start`
-is a cold boot and may need guest filesystem recovery. On a normal TERM/INT/HUP
-while running, the daemon uses the same graceful/forced stop sequence, then
+is a cold boot and may need guest filesystem recovery. On a normal TERM/INT/HUP,
+the daemon stops every running VM with the same graceful/forced stop sequence, then
 removes its socket and PID file. It stays alive if shutdown fails.
 
 ## Storage, identity, and security
