@@ -324,6 +324,45 @@ func waitForNFS(_ store: Store, _ name: String, seconds: Int) -> String? {
 }
 func warn(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 
+/// `vmctl status <name>`: the daemon's state plus what the VM is made of. Configuration, disk and
+/// mounts are read here; the address comes from the daemon; usage inside a running Linux guest
+/// comes from one SSH command, skipped when the guest does not answer within a few seconds.
+func statusReport(_ store: Store, _ name: String, state: String) -> String {
+    var rows: [(String, String)] = [("state", state)]
+    guard let directory = try? store.existing(name),
+          let saved = try? JSONDecoder().decode(Configuration.self, from: Store.read(directory.appendingPathComponent("config.json"))) else {
+        return VMStatus.render(rows)
+    }
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    func tilde(_ path: String) -> String { path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path }
+    if !saved.installed { rows[0].1 += " (installation incomplete)" }
+    rows += [("kind", VMStatus.kind(saved)),
+             ("cpus", "\(saved.cpuCount)"),
+             ("memory", VMStatus.size(saved.memorySize))]
+    var info = stat()
+    if stat(directory.appendingPathComponent("disk.img").path, &info) == 0 {
+        rows.append(("disk", "\(VMStatus.size(UInt64(info.st_size))), \(VMStatus.size(UInt64(info.st_blocks) * 512)) used on this Mac"))
+    }
+    let running = state == "running"
+    let address = running ? (try? daemonValue(store, command: "ip", name: name)).flatMap { $0.isEmpty ? nil : $0 } : nil
+    if address != nil, saved.isLinux, saved.sshUser != nil,
+       let guest = VMStatus.parseGuest(run("/usr/bin/ssh", ["-T", "-F", store.sshConfig.path, "-o", "BatchMode=yes", "-o", "ConnectTimeout=3",
+                                                             SSHConfig.host(name), VMStatus.guestCommand]).output) {
+        rows += [("guest /", "\(VMStatus.size(guest.rootUsed)) of \(VMStatus.size(guest.rootSize)) used"),
+                 ("uptime", guest.uptime),
+                 ("load", guest.load)]
+    }
+    rows.append(("network", "NAT, MAC \(saved.macAddress)"))
+    if running { rows.append(("ip", address ?? "no lease yet")) }
+    if let user = saved.sshUser { rows.append(("ssh", "\(user)@\(SSHConfig.host(name))")) }
+    if let share = saved.share { rows.append(("share", tilde(share) + (saved.shareReadOnly == true ? " (read-only)" : ""))) }
+    for record in (try? GuestMount.records(in: directory)) ?? [] {
+        rows.append(("mount", "\(record.guestPath) on \(tilde(record.mountPoint)) (\(mountedAt(record.mountPoint) == nil ? "not mounted" : "mounted"))"))
+    }
+    rows.append(("directory", tilde(directory.path)))
+    return VMStatus.render(rows)
+}
+
 /// `vmctl mount` and `vmctl umount`: done here, with ssh, mount_nfs and umount; the daemon only says
 /// where the VM is.
 func mountCommand(_ store: Store, _ name: String, _ arguments: [String]) throws {
@@ -567,7 +606,9 @@ do {
         }
     }
 
-    if let value = response.value, !value.isEmpty {
+    if command == "status", let value = response.value {
+        print(statusReport(store, name, state: value))
+    } else if let value = response.value, !value.isEmpty {
         // Tab-separated for scripts and completion; padded columns on a terminal, where a name
         // longer than one tab stop would otherwise push its row out of line.
         print(command == "list" && isatty(STDOUT_FILENO) == 1 ? alignColumns(value) : value)

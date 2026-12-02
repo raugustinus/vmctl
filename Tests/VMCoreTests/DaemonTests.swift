@@ -4,6 +4,11 @@ import Darwin
 @testable import VMCore
 
 final class DaemonTests: XCTestCase {
+    /// The value of the first line of `vmctl status`, `state  <phase>`.
+    static func state(_ output: String) -> String {
+        let first = output.split(separator: "\n").first.map(String.init) ?? ""
+        return first.hasPrefix("state ") ? first.dropFirst(6).trimmingCharacters(in: .whitespaces) : first
+    }
     func testIndependentClientsAndExclusiveSupervisor() throws {
         guard let bin = ProcessInfo.processInfo.environment["VMCTL_TEST_BIN"] else {
             throw XCTSkip("Set VMCTL_TEST_BIN to the signed bin directory for daemon integration tests.")
@@ -41,7 +46,7 @@ final class DaemonTests: XCTestCase {
         }
         for _ in 0..<3 {
             let result = try client(["status", "mac"])
-            XCTAssertEqual(result.0, 0); XCTAssertEqual(result.1, "stopped\n")
+            XCTAssertEqual(result.0, 0); XCTAssertEqual(Self.state(result.1), "stopped")
             XCTAssertTrue(daemon.isRunning)
         }
         XCTAssertEqual(try client(["stop", "mac"]).1, "stopped\n")
@@ -49,7 +54,7 @@ final class DaemonTests: XCTestCase {
         XCTAssertEqual(try client(["stop", "mac", "--force", "extra"]).0, 1)
         XCTAssertEqual(try client(["usb", "on", "mac"]).0, 1)
         XCTAssertEqual(try client(["start", "mac"]).0, 1)
-        XCTAssertEqual(try client(["status", "mac"]).1, "stopped\n")
+        XCTAssertEqual(Self.state(try client(["status", "mac"]).1), "stopped")
         XCTAssertEqual(try client(["status", "../escape"]).0, 1)
         XCTAssertEqual(try client(["ip", "mac"]).0, 1)
         let consoleResult = try client(["console", "mac"])
@@ -90,12 +95,12 @@ final class DaemonTests: XCTestCase {
         }
         close(stale)
         try Store.write(Data("999999\n".utf8), to: root.appendingPathComponent("daemon.pid"))
-        XCTAssertEqual(try client(["status", "mac"]).1, "stopped\n")
+        XCTAssertEqual(Self.state(try client(["status", "mac"]).1), "stopped")
         let pidText = String(decoding: try Store.read(root.appendingPathComponent("daemon.pid")), as: UTF8.self)
         let spawnedPID = try XCTUnwrap(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
         defer { _ = kill(spawnedPID, SIGTERM) }
         XCTAssertNotEqual(spawnedPID, 999999)
-        XCTAssertEqual(try client(["status", "mac"]).1, "stopped\n")
+        XCTAssertEqual(Self.state(try client(["status", "mac"]).1), "stopped")
         XCTAssertEqual(kill(spawnedPID, SIGTERM), 0)
         for _ in 0..<100 {
             if !FileManager.default.fileExists(atPath: store.socketPath) { break }
@@ -252,7 +257,7 @@ final class DaemonTests: XCTestCase {
         let started = try client(["start", "lin", "--iso", iso.path, "--user", "dev", "--full-name", "Developer", "--ssh-key", keyFile.path])
         XCTAssertEqual(started.0, 0, started.1); XCTAssertTrue(started.1.hasPrefix("running\n") && started.1.contains("lin.vm"), started.1)
         XCTAssertNoThrow(try Store.check(dir.appendingPathComponent("cloud-init.img")))
-        XCTAssertEqual(try client(["status", "lin"]).1, "running\n")
+        XCTAssertEqual(Self.state(try client(["status", "lin"]).1), "running")
         // EFI Linux VMs get the virtio console too. This firmware-only guest writes nothing to it.
         XCTAssertNoThrow(try Store.check(ConsoleLog.url(in: dir)))
         let consoleLog = try client(["logs", "lin", "--console"])
@@ -268,9 +273,9 @@ final class DaemonTests: XCTestCase {
         let busySecond = try client(["rm", "lin3"])
         XCTAssertEqual(busySecond.0, 1); XCTAssertTrue(busySecond.1.contains("busy"), busySecond.1)
         XCTAssertEqual(try client(["stop", "lin3", "--force"]).1, "stopped\n")
-        XCTAssertEqual(try client(["status", "lin3"]).1, "stopped\n")
+        XCTAssertEqual(Self.state(try client(["status", "lin3"]).1), "stopped")
         XCTAssertEqual(try client(["stop", "lin", "--force"]).1, "stopped\n")
-        XCTAssertEqual(try client(["status", "lin"]).1, "stopped\n")
+        XCTAssertEqual(Self.state(try client(["status", "lin"]).1), "stopped")
         // Provisioning pins a host key generated on the host and writes lin's ssh_config block.
         let seedBytes = try Data(contentsOf: dir.appendingPathComponent("cloud-init.img"))
         XCTAssertNotNil(seedBytes.range(of: Data("ed25519_private".utf8)))

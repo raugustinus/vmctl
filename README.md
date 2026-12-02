@@ -424,6 +424,34 @@ listed; symlinks and unrelated entries are ignored. A saved directory can repres
 an incomplete installation, so `stopped` does not imply it is bootable.
 `list` takes no arguments. Restart an older daemon to enable this new command.
 
+## Status of one VM
+
+```sh
+vmctl status insights
+# state      running
+# kind       Linux (EFI)
+# cpus       6
+# memory     16 GiB
+# disk       60 GiB, 17.9 GiB used on this Mac
+# guest /    17.5 GiB of 58.9 GiB used
+# uptime     1 week, 1 day, 11 hours, 48 minutes
+# load       0.19 0.27 0.29
+# network    NAT, MAC 82:e2:f9:c6:ee:1c
+# ip         192.168.64.55
+# ssh        rob@insights.vm
+# mount      /home/rob/eon/insights on ~/eon/insights (mounted)
+# directory  ~/.vmctl/vms/insights
+```
+
+The state comes from the daemon and the address from the same lease lookup as `ip`.
+The rest is read from the VM's directory: its configuration, the disk image's size
+and the space it takes on the Mac (it is sparse), the `--share` directory and the
+`vmctl mount` records. For a running Linux VM provisioned with `--user`, one `ssh`
+through the `<name>.vm` entry adds the guest's own view: usage of `/`, uptime and
+load. A guest that does not answer within 3 seconds just leaves those rows out.
+The first line is always `state  <state>`; scripts that only want the state can
+use `vmctl status <name> | awk 'NR==1 {print $2}'`, or `vmctl list`.
+
 ## Open a local console and enable Screen Sharing
 
 After upgrading, stop every running VM and quit the old daemon (`vmd`, or `vmctld` in older builds) in Activity
