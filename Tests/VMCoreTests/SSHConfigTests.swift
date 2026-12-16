@@ -18,6 +18,8 @@ final class SSHConfigTests: XCTestCase {
           StrictHostKeyChecking yes
           ForwardAgent no
           IdentitiesOnly yes
+          ServerAliveInterval 15
+          ServerAliveCountMax 3
           IdentityFile "/Users/me/.ssh/id_ed25519"
         # END vmctl proj
         """)

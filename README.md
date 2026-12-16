@@ -288,8 +288,10 @@ git remote add vm proj.vm:myproject && git push vm main
 
 The block sets the user, a `ProxyCommand` that looks up the VM's current address
 with `vmctl ip`, `StrictHostKeyChecking yes` against a per-VM known_hosts file,
-`ForwardAgent no`, and `IdentitiesOnly yes` with the private key next to the
-`--ssh-key` `.pub` file. vmctl makes the guest's host key on the Mac and installs it
+`ForwardAgent no`, `IdentitiesOnly yes` with the private key next to the
+`--ssh-key` `.pub` file, and a keepalive (`ServerAliveInterval 15`,
+`ServerAliveCountMax 3`), so a session to a VM that was stopped or restarted ends
+within about 45 seconds instead of hanging. vmctl makes the guest's host key on the Mac and installs it
 through cloud-init, so the first connection is already verified.
 
 After every provisioning, vmctl runs `ssh -G proj.vm` to check whether the Include

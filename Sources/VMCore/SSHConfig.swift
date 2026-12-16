@@ -61,7 +61,10 @@ public enum SSHConfig {
                      "  UserKnownHostsFile \(try argument(entry.knownHostsFile))",
                      "  StrictHostKeyChecking yes",
                      "  ForwardAgent no",
-                     "  IdentitiesOnly yes"]
+                     "  IdentitiesOnly yes",
+                     // A session to a VM that was stopped or restarted ends in ~45 s instead of hanging.
+                     "  ServerAliveInterval 15",
+                     "  ServerAliveCountMax 3"]
         if let identity = entry.identityFile { lines.append("  IdentityFile \(try argument(identity))") }
         lines.append(end(entry.name))
         return lines.joined(separator: "\n")

@@ -121,6 +121,8 @@ func sshConfigHelp() {
           StrictHostKeyChecking yes
           ForwardAgent no
           IdentitiesOnly yes
+          ServerAliveInterval 15
+          ServerAliveCountMax 3
           IdentityFile <the private key beside the --ssh-key .pub file>
 
     The guest's host key is generated on this Mac at provisioning and installed by cloud-init, so
